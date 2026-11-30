@@ -1,5 +1,6 @@
 // Browser flasher using esptool-js (ROM bootloader protocol over Web Serial).
-import { toast, setPill, appendLog, serialLock, USB_SERIAL_FILTERS, portErrorHint } from './util.js';
+import { toast, setPill, appendLog, serialLock, USB_SERIAL_FILTERS, portErrorHint, el } from './util.js';
+import { planImages, filesFromDrop, ROLE_LABEL } from './bin-detect.js';
 
 const ESPTOOL_URL = 'https://unpkg.com/esptool-js@0.4.5/bundle.js';
 const LOCK = 'แฟลชเฟิร์มแวร์';
@@ -19,10 +20,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export function initFlasher() {
   document.querySelectorAll('input[name="flash-mode"]').forEach(r =>
     r.addEventListener('change', () => {
-      const split = document.querySelector('input[name="flash-mode"]:checked').value === 'split';
-      $('flash-split').hidden = !split;
-      $('flash-merged').hidden = split;
+      const mode = document.querySelector('input[name="flash-mode"]:checked').value;
+      $('flash-split').hidden = mode !== 'split';
+      $('flash-merged').hidden = mode !== 'merged';
+      $('flash-auto').hidden = mode !== 'auto';
     }));
+  initDropZone();
   $('flash-clear').addEventListener('click', () => $('flash-log').replaceChildren());
   if (!('serial' in navigator)) {
     $('flash-start').disabled = $('flash-erase-only').disabled = true;
@@ -86,8 +89,53 @@ async function fetchLatestImage() {
   return [{ data: toBinaryString(buf), address: manifest.address ?? 0, name: manifest.file, size: buf.byteLength }];
 }
 
+// ---------- drop zone: files or a whole build folder, addresses worked out automatically ----------
+let dropPlan = null;
+
+function initDropZone() {
+  const zone = $('drop-zone');
+  const take = async files => {
+    const list = [];
+    for (const f of files) if (/\.bin$/i.test(f.name)) list.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    dropPlan = planImages(list);
+    renderDropPlan();
+  };
+  ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, e => { e.preventDefault(); zone.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, () => zone.classList.remove('over')));
+  zone.addEventListener('drop', async e => { e.preventDefault(); take(await filesFromDrop(e.dataTransfer)); });
+  $('drop-files').addEventListener('change', e => take([...e.target.files]));
+  $('drop-dir').addEventListener('change', e => take([...e.target.files]));
+}
+
+function renderDropPlan() {
+  const box = $('drop-plan');
+  const p = dropPlan;
+  box.hidden = !p;
+  if (!p) return;
+  const kb = n => `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
+  box.replaceChildren(...[
+    p.error ? el('p', { class: 'drop-error' }, '✘ ', p.error)
+      : el('table', { class: 'drop-table' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Address'), el('th', {}, 'ไฟล์'), el('th', {}, 'ส่วน'), el('th', {}, 'ขนาด'))),
+        el('tbody', {}, p.images.map(i => el('tr', {},
+          el('td', { class: 'mono' }, `0x${i.address.toString(16).toUpperCase()}`),
+          el('td', {}, i.name, i.added ? el('span', { class: 'drop-tag' }, 'เติมให้') : null),
+          el('td', {}, ROLE_LABEL[i.role]),
+          el('td', { class: 'mono' }, kb(i.bytes.length)))))),
+    ...p.warnings.map(w => el('p', { class: 'drop-warn' }, '⚠ ', w)),
+    ...p.notes.map(n => el('p', { class: 'muted' }, n)),
+    p.error ? null : el('p', { class: 'muted' }, 'ตรวจแล้วกด “เชื่อมต่อ & แฟลช” ด้านล่าง · ⚠ โปรแกรม PlugPilot ในบอร์ดจะถูกแทนที่ (กด “แฟลชเลย (1 คลิก)” เพื่อกลับมา)'),
+  ].filter(Boolean));
+}
+
 async function collectImages() {
   const mode = document.querySelector('input[name="flash-mode"]:checked').value;
+  if (mode === 'auto') {
+    if (!dropPlan) return [];
+    if (dropPlan.error) throw new Error(dropPlan.error);
+    for (const w of dropPlan.warnings) log(`! ${w}`, 'err');
+    return dropPlan.images.map(i => ({ data: toBinaryString(i.bytes), address: i.address, name: i.name, size: i.bytes.length }));
+  }
   const inputs = [...document.querySelectorAll(`#flash-${mode} input[type=file]`)];
   const images = [];
   for (const input of inputs) {

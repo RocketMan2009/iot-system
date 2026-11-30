@@ -299,11 +299,25 @@
           </div>
           <p class="muted or">หรือเลือกไฟล์ .bin เอง:</p>
           <div class="seg">
-            <label><input type="radio" name="flash-mode" value="merged" checked /> ไฟล์เดียว (merged.bin @ 0x0)</label>
-            <label><input type="radio" name="flash-mode" value="split" /> แยกไฟล์ (bootloader / partitions / app)</label>
+            <label><input type="radio" name="flash-mode" value="auto" checked /> ลากไฟล์มาวาง (แนะนำ)</label>
+            <label><input type="radio" name="flash-mode" value="merged" /> ไฟล์เดียว (merged.bin @ 0x0)</label>
+            <label><input type="radio" name="flash-mode" value="split" /> แยกไฟล์ (กำหนด address เอง)</label>
           </div>
 
-          <div id="flash-merged" class="files">
+          <div id="flash-auto" class="files">
+            <div id="drop-zone" class="drop-zone" tabindex="0">
+              <b>ลากไฟล์ .bin หรือทั้งโฟลเดอร์ build มาวางตรงนี้</b>
+              <span class="muted">Arduino IDE: Sketch → Export Compiled Binary → Sketch → Show Sketch Folder → โฟลเดอร์ <code>build</code> ·
+                PlatformIO: <code>.pio/build/&lt;env&gt;</code> — ระบบเลือก address ให้เอง</span>
+              <span class="drop-actions">
+                <label class="btn small">เลือกไฟล์<input type="file" id="drop-files" accept=".bin" multiple hidden /></label>
+                <label class="btn small">เลือกทั้งโฟลเดอร์<input type="file" id="drop-dir" webkitdirectory multiple hidden /></label>
+              </span>
+            </div>
+            <div id="drop-plan" class="drop-plan" hidden></div>
+          </div>
+
+          <div id="flash-merged" class="files" hidden>
             <div class="file-row">
               <span class="addr mono">0x0</span>
               <input type="file" accept=".bin" data-addr="0x0" />

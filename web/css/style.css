@@ -365,6 +365,20 @@ a.btn { text-decoration: none; display: inline-block; }
 .seg label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
 .files { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .file-row { display: grid; grid-template-columns: 72px 1fr auto; gap: 8px; align-items: center; }
+.drop-zone { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 20px 14px; border: 2px dashed var(--border); border-radius: 12px; background: var(--surface-2); transition: border-color .15s, background .15s; }
+.drop-zone.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.drop-zone .muted { font-size: .85rem; line-height: 1.5; }
+.drop-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
+.drop-actions .btn { cursor: pointer; }
+.drop-plan { display: grid; gap: 6px; }
+.drop-plan p { margin: 0; font-size: .88rem; line-height: 1.5; }
+.drop-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.drop-table th, .drop-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.drop-table th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.drop-table td.mono { white-space: nowrap; overflow-wrap: normal; }
+.drop-tag { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: .75rem; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.drop-warn { color: var(--warn-ink); background: var(--warn-bg); padding: 6px 10px; border-radius: 8px; }
+.drop-error { color: #c0392b; font-weight: 600; }
 .addr { color: var(--accent); }
 .progress { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 14px; }
 .bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
