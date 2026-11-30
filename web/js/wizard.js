@@ -276,34 +276,81 @@ const BODY = {
     const text = el('p', { class: 'muted mono' });
     const out = status();
     const btn = el('button', { class: 'btn primary big', type: 'button' }, 'ลงโปรแกรมให้บอร์ด');
-    ui.flash = e => {
-      if (e.type === 'progress') { bar.style.width = `${e.pct}%`; text.textContent = e.text || ''; setStatus(out, 'wait', 'กำลังลงโปรแกรม… ห้ามถอดสาย USB'); }
-      if (e.type === 'done') { setStatus(out, 'ok', '✔ ลงโปรแกรมเสร็จแล้ว! บอร์ดรีสตาร์ตเรียบร้อย'); markDone('flash'); btn.disabled = false; render(); }
-      if (e.type === 'error') { setStatus(out, 'bad', `✘ ${e.message}`); btn.disabled = false; }
-      if (e.type === 'cancel') { setStatus(out, '', 'ยังไม่ได้เลือกพอร์ต — กดปุ่มอีกครั้ง แล้วเลือกรายการที่มีคำว่า CP210x / USB Serial'); btn.disabled = false; }
-    };
-    btn.addEventListener('click', () => {
+    const speed = el('select', {},
+      el('option', { value: 'auto' }, 'อัตโนมัติ — เริ่มเร็ว ลดเองถ้าไม่ผ่าน (แนะนำ)'),
+      el('option', { value: '115200' }, 'ช้าแต่ชัวร์ — 115200 (สายยาว / สายราคาถูก / บอร์ดชิป CH340)'));
+    speed.value = st.flashBaud || 'auto';
+    speed.addEventListener('change', () => { st.flashBaud = speed.value; save(); });
+
+    // How to hold BOOT, shown up front (collapsed) and opened by itself when the board doesn't respond.
+    const bootGuide = el('details', { class: 'wz-boot' },
+      el('summary', {}, 'บอร์ดบางรุ่นต้อง “กดปุ่ม BOOT” ตอนลงโปรแกรม — ดูวิธี'),
+      el('div', { class: 'wz-boot-body' },
+        el('p', {}, 'ปุ่ม ', el('b', {}, 'BOOT'), ' (บางบอร์ดเขียนว่า IO0) อยู่ข้างช่องเสียบ USB คู่กับปุ่ม ', el('b', {}, 'EN'), ' (หรือ RST)'),
+        el('ol', {},
+          el('li', {}, el('b', {}, 'กดปุ่ม BOOT ค้างไว้'), ' (ยังไม่ต้องปล่อย)'),
+          el('li', {}, 'กด “ลงโปรแกรมให้บอร์ด” แล้วเลือกพอร์ต → Connect (ใช้อีกมือ)'),
+          el('li', {}, 'ถ้ายังขึ้น “กำลังเข้าสู่ bootloader” ให้ ', el('b', {}, 'แตะปุ่ม EN 1 ครั้ง'), ' ทั้งที่ยังกด BOOT อยู่'),
+          el('li', {}, el('b', {}, 'ปล่อยปุ่ม BOOT'), ' เมื่อแถบความคืบหน้าเริ่มวิ่ง')),
+        el('p', { class: 'muted' }, 'ถ้าต้องกด BOOT ทุกครั้ง แปลว่าวงจร auto-reset ของบอร์ดไม่ทำงาน — ใช้วิธีนี้ได้ตลอด ไม่เสียหาย')));
+
+    const retryBox = el('div', { class: 'wz-retry', hidden: true });
+    const start = (opts = {}) => {
       if (!('serial' in navigator)) return setStatus(out, 'bad', 'ต้องใช้ Chrome หรือ Edge บนคอมพิวเตอร์');
       if (!hasHostedFirmware()) return setStatus(out, 'bad', 'ยังไม่มีไฟล์โปรแกรมบนเว็บนี้ — ลองรีเฟรชหน้า');
       btn.disabled = true;
-      setStatus(out, 'wait', 'เลือกพอร์ตในหน้าต่างที่เด้งขึ้น…');
-      flashLatest();
-    });
+      retryBox.hidden = true;
+      bar.style.width = '0%';
+      setStatus(out, 'wait', opts.reusePort ? 'กำลังเชื่อมต่อพอร์ตเดิม…' : 'เลือกพอร์ตในหน้าต่างที่เด้งขึ้น…');
+      flashLatest({ baud: opts.baud || speed.value, reusePort: !!opts.reusePort });
+    };
+    const showRetry = (lead, buttons) => {
+      retryBox.replaceChildren(el('p', {}, ...lead), el('div', { class: 'wz-actions' }, ...buttons));
+      retryBox.hidden = false;
+    };
+
+    ui.flash = e => {
+      if (e.type === 'progress') { bar.style.width = `${e.pct}%`; text.textContent = e.text || ''; if (e.pct > 0) setStatus(out, 'wait', 'กำลังลงโปรแกรม… ห้ามถอดสาย USB (ปล่อยปุ่ม BOOT ได้แล้ว)'); }
+      if (e.type === 'boot-hint') { bootGuide.open = true; setStatus(out, 'wait', 'บอร์ดยังไม่ตอบ — กดปุ่ม BOOT ค้างไว้ตอนนี้ (ดูวิธีด้านล่าง) ระบบกำลังลองต่อให้อยู่'); }
+      if (e.type === 'connected') setStatus(out, 'wait', `เชื่อมต่อบอร์ดแล้ว (${e.chip}) — กำลังลงโปรแกรมที่ ${e.baud} baud`);
+      if (e.type === 'retry') setStatus(out, 'wait', `ส่งข้อมูลที่ ${e.from} baud ไม่ผ่าน — ลดความเร็วเป็น ${e.baud} แล้วลองใหม่ให้อัตโนมัติ`);
+      if (e.type === 'done') { setStatus(out, 'ok', `✔ ลงโปรแกรมเสร็จแล้ว! (${e.baud} baud) บอร์ดรีสตาร์ตเรียบร้อย`); markDone('flash'); btn.disabled = false; render(); }
+      if (e.type === 'cancel') { setStatus(out, '', 'ยังไม่ได้เลือกพอร์ต — กดปุ่มอีกครั้ง แล้วเลือกรายการที่มีคำว่า CP210x / CH340 / USB Serial'); btn.disabled = false; }
+      if (e.type === 'error') {
+        btn.disabled = false;
+        setStatus(out, 'bad', `✘ ${e.message}`);
+        if (e.kind === 'boot') {
+          bootGuide.open = true;
+          showRetry(['บอร์ดไม่เข้าโหมดลงโปรแกรม: ', el('b', {}, 'กดปุ่ม BOOT ค้างไว้ก่อน'), ' แล้วกดปุ่มนี้ (ไม่ต้องเลือกพอร์ตใหม่)'],
+            [el('button', { class: 'btn primary', type: 'button', onclick: () => start({ reusePort: true, baud: '115200' }) }, 'กด BOOT ค้างไว้แล้ว — ลองอีกครั้ง')]);
+        } else if (e.kind === 'write') {
+          showRetry(['ส่งข้อมูลไม่ผ่านแม้ความเร็วต่ำสุด — มักเกิดจาก ', el('b', {}, 'สาย USB'), ' (สายยาว/สายชาร์จอย่างเดียว/ผ่าน USB hub) เปลี่ยนสายหรือเสียบช่อง USB ที่ตัวคอมโดยตรง แล้วลองใหม่'],
+            [el('button', { class: 'btn primary', type: 'button', onclick: () => start({ baud: '115200' }) }, 'ลองใหม่ที่ 115200')]);
+        } else if (e.kind === 'port') {
+          showRetry(['พอร์ตถูกใช้อยู่ — ปิด Arduino IDE / Serial Monitor / แท็บอื่นของเว็บนี้ แล้วลองใหม่'],
+            [el('button', { class: 'btn primary', type: 'button', onclick: () => start() }, 'ลองใหม่')]);
+        }
+      }
+    };
+    btn.addEventListener('click', () => start());
     return el('div', {},
       el('ol', { class: 'wz-howto' },
-        el('li', {}, el('b', {}, 'เสียบสาย USB'), ' จากบอร์ดเข้าคอมพิวเตอร์'),
+        el('li', {}, el('b', {}, 'เสียบสาย USB'), ' จากบอร์ดเข้าคอมพิวเตอร์ (ใช้สายที่ส่งข้อมูลได้ ไม่ใช่สายชาร์จอย่างเดียว)'),
         el('li', {}, el('b', {}, 'ปิดโปรแกรมอื่นที่ใช้บอร์ดอยู่'), ' เช่น Arduino IDE (Serial Monitor)'),
-        el('li', {}, 'กดปุ่มด้านล่าง → หน้าต่างเลือกพอร์ตจะเด้งขึ้น → เลือกรายการที่มีคำว่า ', el('b', {}, 'CP210x'), ' หรือ ', el('b', {}, 'USB Serial'), ' → กด ', el('b', {}, 'Connect')),
-        el('li', {}, 'รอประมาณ 1 นาทีจนแถบเต็ม'),
+        el('li', {}, 'กดปุ่มด้านล่าง → หน้าต่างเลือกพอร์ตจะเด้งขึ้น → เลือกรายการที่มีคำว่า ', el('b', {}, 'CP210x'), ', ', el('b', {}, 'CH340'), ' หรือ ', el('b', {}, 'USB Serial'), ' → กด ', el('b', {}, 'Connect')),
+        el('li', {}, 'รอประมาณ 1 นาทีจนแถบเต็ม — ถ้าค้างที่ “กำลังเข้าสู่ bootloader” ให้กดปุ่ม BOOT ค้างไว้ (หน้านี้จะบอกเอง)'),
       ),
+      field('ความเร็วในการลงโปรแกรม', speed, 'ส่วนใหญ่ใช้ “อัตโนมัติ” ได้เลย — ถ้าเคยลงไม่ผ่านหลายครั้ง เลือก “ช้าแต่ชัวร์”'),
       el('div', { class: 'wz-actions' }, btn),
-      el('div', { class: 'progress' }, bar), text, out,
+      el('div', { class: 'progress' }, bar), text, out, retryBox,
+      bootGuide,
       isDone('flash') ? tip('✔ ขั้นนี้เสร็จแล้ว — กด “ไปขั้นต่อไป”') : null,
       el('details', { class: 'wz-more' }, el('summary', {}, 'ถ้าไม่สำเร็จ'),
         el('ul', {},
-          el('li', {}, 'ไม่มีพอร์ตให้เลือก → เปลี่ยนสาย USB (ต้องเป็นสายที่ส่งข้อมูลได้) หรือติดตั้งไดรเวอร์ CP210x'),
+          el('li', {}, 'ไม่มีพอร์ตให้เลือก → เปลี่ยนสาย USB (ต้องเป็นสายที่ส่งข้อมูลได้) หรือติดตั้งไดรเวอร์ CP210x / CH340 ตามชิปบนบอร์ด'),
           el('li', {}, '“Failed to open serial port” → ปิด Arduino IDE หรือแท็บอื่นที่เปิดเว็บนี้อยู่'),
-          el('li', {}, 'ค้างที่ “Connecting” → กดปุ่ม BOOT บนบอร์ดค้างไว้ แล้วกดลงโปรแกรมอีกครั้ง'))),
+          el('li', {}, 'ค้างที่ “กำลังเข้าสู่ bootloader” → ใช้วิธีกดปุ่ม BOOT ด้านบน'),
+          el('li', {}, 'ไปได้ครึ่งทางแล้วหลุด → ระบบลดความเร็วให้เอง ถ้ายังหลุดเลือก “ช้าแต่ชัวร์” และเปลี่ยนสาย'))),
     );
   },
 

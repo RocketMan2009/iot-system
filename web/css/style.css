@@ -470,6 +470,14 @@ a.btn { text-decoration: none; display: inline-block; }
 .wz-howto { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 10px; }
 .wz-howto li { padding-left: 4px; line-height: 1.6; }
 .wz-howto .btn { margin-left: 6px; padding: 4px 10px; font-size: .85rem; }
+.wz-boot { margin: 14px 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: var(--surface-2); }
+.wz-boot summary { cursor: pointer; font-weight: 600; }
+.wz-boot[open] { border-color: var(--accent); }
+.wz-boot-body ol { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; line-height: 1.6; }
+.wz-boot-body p { margin: 8px 0 0; }
+.wz-retry { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); }
+.wz-retry p { margin: 0 0 8px; line-height: 1.6; }
+.wz-retry .wz-actions { margin: 0; }
 .wz-provider { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 16px; }
 .wz-provider-btn { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 2px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .wz-provider-btn small { color: var(--muted); line-height: 1.45; }

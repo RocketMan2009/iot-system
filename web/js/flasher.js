@@ -9,6 +9,12 @@ const $ = id => document.getElementById(id);
 let busy = false;
 let esptool = null;   // lazily imported module
 let manifest = null;  // firmware/manifest.json produced by CI (absent when running locally)
+let lastPort = null;  // port picked last time: a retry can reuse it without the picker
+
+// "auto" = start fast and step down when writing fails (long/cheap USB cables, CH340 clones).
+const AUTO_BAUDS = [460800, 230400, 115200];
+const baudLadder = b => (b === 'auto' || !b ? AUTO_BAUDS : [Number(b)]);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function initFlasher() {
   document.querySelectorAll('input[name="flash-mode"]').forEach(r =>
@@ -42,8 +48,9 @@ const flashListeners = new Set();
 const emit = e => flashListeners.forEach(fn => fn(e));
 /** fn({type:'progress'|'done'|'error'|'cancel', pct?, text?, message?}) */
 export const onFlash = fn => flashListeners.add(fn);
-/** Must be called from a click handler (opens the USB port picker). */
-export const flashLatest = () => run('latest');
+/** Must be called from a click handler (opens the USB port picker).
+ *  opts.baud: 'auto' | number · opts.reusePort: try the port picked last time first */
+export const flashLatest = (opts = {}) => run('latest', opts);
 export const hasHostedFirmware = () => !!manifest;
 
 // ArrayBuffer -> "binary string" (format esptool-js 0.4 expects)
@@ -107,7 +114,7 @@ async function collectImages() {
   return images;
 }
 
-async function run(action) {
+async function run(action, opts = {}) {
   if (busy) return;
   let images = [];
   if (action === 'flash') {
@@ -124,71 +131,101 @@ async function run(action) {
   busy = true;
   $('flash-start').disabled = $('flash-erase-only').disabled = $('fw-flash-latest').disabled = true;
   let transport = null;
+  let stage = 'port';
+  let baud = 0;
   try {
-    let port;
-    try { port = await navigator.serial.requestPort({ filters: USB_SERIAL_FILTERS }); }
-    catch { emit({ type: 'cancel' }); return; }   // user cancelled the picker (picker must open first, while the click still counts)
+    let port = null;
+    if (opts.reusePort && lastPort) {
+      try { if ((await navigator.serial.getPorts()).includes(lastPort)) port = lastPort; } catch {}
+    }
+    if (!port) {
+      try { port = await navigator.serial.requestPort({ filters: USB_SERIAL_FILTERS }); }
+      catch { emit({ type: 'cancel' }); return; }   // user cancelled the picker (picker must open first, while the click still counts)
+    }
+    lastPort = port;
     if (action === 'latest') images = await fetchLatestImage();
 
     setPill($('flash-status'), 'Loading…', 'busy');
     esptool ??= await import(ESPTOOL_URL);
-    transport = new esptool.Transport(port, true);
-    const loader = new esptool.ESPLoader({
-      transport,
-      baudrate: Number($('flash-baud').value),
-      romBaudrate: 115200,
-      terminal,
-    });
+    const ladder = baudLadder(opts.baud ?? $('flash-baud').value);
 
-    setPill($('flash-status'), 'Connecting…', 'busy');
-    setProgress(0, 'กำลังเข้าสู่ bootloader…');
-    const chip = await loader.main();   // auto-reset into ROM bootloader + sync + stub
-    log(`# chip: ${chip}`);
-    if (!/ESP32(?!-(?:[SCH]\d|P4))/.test(chip)) log(`! คำเตือน: บอร์ดนี้คือ ${chip} แต่เฟิร์มแวร์ build สำหรับ ESP32 (esp32dev)`, 'err');
+    for (let i = 0; i < ladder.length; i++) {
+      baud = ladder[i];
+      transport = new esptool.Transport(port, true);
+      const loader = new esptool.ESPLoader({ transport, baudrate: baud, romBaudrate: 115200, terminal });
 
-    if (action === 'erase' || $('flash-erase').checked) {
-      setPill($('flash-status'), 'Erasing…', 'busy');
-      setProgress(0, 'กำลังลบแฟลช (ประมาณ 10–20 วินาที)…');
-      await loader.eraseFlash();
-      log('# flash erased');
+      stage = 'connect';
+      setPill($('flash-status'), 'Connecting…', 'busy');
+      setProgress(0, 'กำลังเข้าสู่ bootloader…');
+      // most boards enter the bootloader by themselves; if not, holding BOOT now gets them in
+      const bootHint = setTimeout(() => {
+        setProgress(0, 'ยังเข้าโหมดลงโปรแกรมไม่ได้ — กดปุ่ม BOOT บนบอร์ดค้างไว้ตอนนี้ ปล่อยเมื่อแถบเริ่มวิ่ง');
+        emit({ type: 'boot-hint' });
+      }, 4000);
+      let chip;
+      try { chip = await loader.main(); }   // auto-reset into ROM bootloader + sync + stub
+      finally { clearTimeout(bootHint); }
+      log(`# chip: ${chip} · baud ${baud}`);
+      emit({ type: 'connected', chip, baud });
+      if (!/ESP32(?!-(?:[SCH]\d|P4))/.test(chip)) log(`! คำเตือน: บอร์ดนี้คือ ${chip} แต่เฟิร์มแวร์ build สำหรับ ESP32 (esp32dev)`, 'err');
+
+      stage = 'write';
+      try {
+        if (action === 'erase' || $('flash-erase').checked) {
+          setPill($('flash-status'), 'Erasing…', 'busy');
+          setProgress(0, 'กำลังลบแฟลช (ประมาณ 10–20 วินาที)…');
+          await loader.eraseFlash();
+          log('# flash erased');
+        }
+        if (images.length) {
+          setPill($('flash-status'), 'Flashing…', 'busy');
+          const total = images.reduce((s, x) => s + x.size, 0);
+          const done = new Array(images.length).fill(0);
+          const t0 = performance.now();
+          await loader.writeFlash({
+            fileArray: images.map(({ data, address }) => ({ data, address })),
+            flashSize: 'keep',
+            flashMode: 'keep',
+            flashFreq: 'keep',
+            eraseAll: false,
+            compress: true,
+            reportProgress: (idx, written, size) => {
+              done[idx] = (written / size) * images[idx].size;
+              const pct = Math.min(100, (done.reduce((a, b) => a + b, 0) / total) * 100);
+              setProgress(pct, `${images[idx].name} @ 0x${images[idx].address.toString(16)} — ${pct.toFixed(0)}% (${baud} baud)`);
+            },
+          });
+          log(`# done in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+        }
+        await loader.hardReset();
+        break;
+      } catch (err) {
+        if (i === ladder.length - 1) throw err;
+        // data errors at high speed: same port, slower speed, no need to ask the user anything
+        log(`! เขียนไม่ผ่านที่ ${baud} baud (${err.message || err}) — ลองใหม่ที่ ${ladder[i + 1]} baud`, 'err');
+        emit({ type: 'retry', from: baud, baud: ladder[i + 1] });
+        try { await transport.disconnect(); } catch {}
+        transport = null;
+        await sleep(600);
+      }
     }
 
-    if (images.length) {
-      setPill($('flash-status'), 'Flashing…', 'busy');
-      const total = images.reduce((s, i) => s + i.size, 0);
-      const done = new Array(images.length).fill(0);
-      const t0 = performance.now();
-      await loader.writeFlash({
-        fileArray: images.map(({ data, address }) => ({ data, address })),
-        flashSize: 'keep',
-        flashMode: 'keep',
-        flashFreq: 'keep',
-        eraseAll: false,
-        compress: true,
-        reportProgress: (idx, written, size) => {
-          done[idx] = (written / size) * images[idx].size;
-          const pct = Math.min(100, (done.reduce((a, b) => a + b, 0) / total) * 100);
-          setProgress(pct, `${images[idx].name} @ 0x${images[idx].address.toString(16)} — ${pct.toFixed(0)}%`);
-        },
-      });
-      log(`# done in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-    }
-
-    await loader.hardReset();
     setProgress(100, images.length ? 'แฟลชสำเร็จ — บอร์ดรีบูตแล้ว ไปแท็บ “ตั้งค่าบอร์ด” ต่อได้เลย' : 'ลบแฟลชเรียบร้อย');
     setPill($('flash-status'), 'Done', 'on');
     toast(images.length ? 'แฟลชสำเร็จ ✔' : 'ลบแฟลชเรียบร้อย ✔');
-    emit({ type: 'done' });
+    emit({ type: 'done', baud });
   } catch (err) {
     console.error(err);
     setPill($('flash-status'), 'Failed', 'err');
     log(`! ${err.message || err}`, 'err');
-    const hint = /open/i.test(err.message || '') || err.name === 'NetworkError' || err.name === 'InvalidStateError'
-      ? portErrorHint(err)
-      : 'ไม่สำเร็จ — ลองกดปุ่ม BOOT ค้างไว้ตอนเริ่มเชื่อมต่อ หรือลด baud rate';
+    const portErr = /open/i.test(err.message || '') || err.name === 'NetworkError' || err.name === 'InvalidStateError';
+    const kind = portErr ? 'port' : stage === 'connect' ? 'boot' : 'write';
+    const hint = kind === 'port' ? portErrorHint(err)
+      : kind === 'boot' ? 'บอร์ดไม่เข้าโหมดลงโปรแกรม — กดปุ่ม BOOT ค้างไว้ แล้วกดลงโปรแกรมอีกครั้ง (ปล่อยเมื่อแถบเริ่มวิ่ง)'
+      : `เขียนไม่ผ่านแม้ที่ ${baud} baud — เปลี่ยนสาย USB (สั้นลง/ส่งข้อมูลได้) หรือเสียบช่อง USB อื่นที่ตัวคอมโดยตรง`;
     log(`! ${hint}`, 'err');
     toast(hint, 9000);
-    emit({ type: 'error', message: hint });
+    emit({ type: 'error', kind, baud, message: hint });
   } finally {
     try { await transport?.disconnect(); } catch {}
     serialLock.release(LOCK);
