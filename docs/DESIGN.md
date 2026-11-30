@@ -220,6 +220,7 @@ loop():   serialTask()  ─ อ่าน JSON line, ไม่ block
 | `js/provision.js` | Web Serial API | line reader, JSON request/response แบบ promise + timeout, ฟอร์ม config, scan Wi-Fi, serial console |
 | `js/flasher.js` | esptool-js 0.4 (CDN, ESM) | เลือกไฟล์ + offset, erase, write + progress, reset |
 | `js/util.js` (`serialLock`) | — | กันไม่ให้ Provision และ Flasher เปิดพอร์ตเดียวกันพร้อมกัน + helper ร่วม |
+| `js/lessons.js` + `js/lessons-data.js` | — | โหมดสอน: บทเรียน 4 ระดับ, ตรวจภารกิจจากข้อมูลบอร์ดผ่าน `onBrokerChange` (อ่านอย่างเดียว ยกเว้นเครื่องวัด latency ที่ผู้เรียนกดเอง), ความคืบหน้าใน `localStorage` |
 
 State ฝั่งเว็บ: ค่าการเชื่อมต่อ broker เก็บใน `localStorage` (รหัสผ่านจะเก็บเฉพาะเมื่อผู้ใช้ติ๊ก "จำรหัสผ่าน"), ชื่อเล่นของรีเลย์เก็บใน `localStorage` ต่อ browser
 

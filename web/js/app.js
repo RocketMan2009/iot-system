@@ -4,6 +4,7 @@ import { initFlasher } from './flasher.js';
 import { onPins, sensorWired, getSensorWanted, setSensorWanted } from './pins-state.js';
 import { renderWiring, wiringTable } from './wiring.js';
 import { initWizard } from './wizard.js';
+import { initLessons } from './lessons.js';
 import { store } from './util.js';
 
 // ---------- tabs ----------
@@ -26,6 +27,7 @@ initDashboard();
 initProvision();
 initFlasher();
 initWizard(document.getElementById('wizard'), showTab);
+initLessons(document.getElementById('lessons'), showTab);
 
 // ---------- overview: wiring follows the relay pin selection ----------
 const $ = id => document.getElementById(id);
