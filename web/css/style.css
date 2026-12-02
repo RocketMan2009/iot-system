@@ -153,39 +153,50 @@ fieldset:disabled { opacity: .55; }
 label.check.small { font-size: .82rem; }
 .small-note { font-size: .85rem; margin: 0 0 10px; }
 /* pin picker (ESP32-DevKitC drawing) */
-.picker-layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(220px, 1fr); gap: 20px; align-items: start; }
+.picker-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.pin-picker { max-width: 860px; overflow-x: auto; }
+@media (max-width: 700px) { .pin-picker svg.board { min-width: 640px; } }
 .pin-picker svg.board { width: 100%; height: auto; display: block; }
 .picker-side h3 { margin: 0 0 8px; font-size: .95rem; }
 .pick-list { margin: 0 0 12px; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
 .pick-list b { display: inline-block; min-width: 44px; color: var(--accent); }
-.board .pcb { fill: #1b1d22; }
-.board .module { fill: #2b2f36; stroke: #50565f; }
-.board .shield { fill: #b9c0c8; }
+.board .pcb { fill: #16181d; stroke: #2c3038; stroke-width: 2; }
+.board .module { fill: #23262c; stroke: #3b4048; }
+.board .shield { fill: #c3c9d0; stroke: #9aa3ad; }
 .board .antenna { fill: none; stroke: #c9a227; stroke-width: 3; }
-.board .usb { fill: #9aa3ad; }
-.board .btn-hw { fill: #e5e7eb; stroke: #6b7280; }
-.board .chip-label { fill: #1f2328; font: 600 16px "IBM Plex Mono", monospace; }
+.board .usb { fill: #aeb5bd; stroke: #7b838c; }
+.board .usb-mouth { fill: #4b5563; }
+.board .btn-hw { fill: #d9dde2; stroke: #8a929c; }
+.board .btn-cap { fill: #3b4048; }
+.board .led { fill: #ef4444; }
+.board .ic { fill: #2a2d33; stroke: #474c55; }
+.board .silk { fill: #eef0f2; font: 600 11px "IBM Plex Mono", monospace; }
+.board .silk.tiny-silk { font-size: 8px; font-weight: 500; fill: #aab1b9; }
+.board .silk.title { font-size: 13px; letter-spacing: .5px; }
+.board .chip-label { fill: #1f2328; font: 700 18px "IBM Plex Mono", monospace; }
 .board .chip-sub { fill: #1f2328; font: 11px "IBM Plex Mono", monospace; }
-.board text.chip-sub[y="592"] { fill: var(--muted); }
 .board .tiny { fill: var(--muted); font: 600 10px "IBM Plex Mono", monospace; }
 .board .pin .hit { fill: transparent; }
-.board .pin .pad { fill: #d4d8dd; stroke: #8a929c; stroke-width: 1.5; }
-.board .pin-label { font: 12px "IBM Plex Mono", monospace; fill: var(--muted); }
-.board .pin.safe .pad, .board .pin.caution .pad { fill: #bbf7d0; stroke: var(--on); stroke-width: 2; }
-.board .pin.caution .pad { fill: #fef3c7; stroke: #d97706; }
-.board .pin.safe .pin-label, .board .pin.caution .pin-label { fill: var(--text); font-weight: 600; }
-.board .pin.strap .pad { fill: #fed7aa; stroke: #ea580c; }
-.board .pin.flash .pad { fill: #fecaca; stroke: #dc2626; }
-.board .pin.input .pad { fill: #e0e7ff; stroke: #6366f1; }
-.board .pin.uart .pad { fill: #e9d5ff; stroke: #9333ea; }
-.board .pin.power .pad { fill: #4b5563; stroke: #1f2937; }
+.board .pin .pad { fill: #c9a227; stroke: #8a6d12; stroke-width: 1.5; }
+.board .pin .hole { fill: #0b0c0f; }
+.board .pin .lead { stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.board .pin-label { font: 11px "IBM Plex Mono", monospace; fill: #8b929b; }
+.board .pin.safe .pad, .board .pin.caution .pad { fill: #4ade80; stroke: #15803d; stroke-width: 2; }
+.board .pin.caution .pad { fill: #fbbf24; stroke: #b45309; }
+.board .pin.safe .pin-label, .board .pin.caution .pin-label { fill: #ffffff; font-weight: 700; }
+.board .pin.strap .pad { fill: #fb923c; stroke: #c2410c; }
+.board .pin.flash .pad { fill: #f87171; stroke: #b91c1c; }
+.board .pin.input .pad { fill: #a5b4fc; stroke: #4f46e5; }
+.board .pin.uart .pad { fill: #d8b4fe; stroke: #7e22ce; }
+.board .pin.power .pad { fill: #9ca3af; stroke: #4b5563; }
 .board .pin.clickable { cursor: pointer; outline: none; }
-.board .pin.clickable:hover .hit, .board .pin.clickable:focus-visible .hit { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board .pin.clickable:hover .hit, .board .pin.clickable:focus-visible .hit { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
 .board .pin .badge { fill: transparent; }
-.board .pin.selected .pad { fill: var(--accent); stroke: var(--accent); }
+.board .pin.selected .pad { fill: var(--accent); stroke: #ffffff; }
+.board .pin.selected .lead { opacity: 1; }
 .board .pin.selected .badge { fill: var(--accent); }
-.board .pin.selected .badge-text { fill: var(--accent-ink); font: 600 11px "IBM Plex Mono", monospace; }
-.board .pin.selected .pin-label { fill: var(--accent); }
+.board .pin.selected .badge-text { fill: var(--accent-ink); font: 700 11px "IBM Plex Mono", monospace; }
+.board .pin.selected .pin-label { fill: #9cc2ff; }
 .pin-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
 .pin-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
 .pin-legend i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; display: inline-block; }
