@@ -57,17 +57,63 @@ const SENSOR_DEFS = [
   { pin: 'SDA', row: 'J3', idx: 5, color: SDA_COLOR, title: 'GPIO21 → SDA ของ SHT31 (I²C data)' },
 ];
 
+// ---- 2D / 3D switch ----
+const VIEW_KEY = 'hub.wiringView';
+const live3d = new WeakMap();          // container -> { dispose } of the 3D scene shown there
+let renderSeq = 0;
+const hasWebGL = (() => {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+})();
+const getView = () => {
+  let v = null;
+  try { v = localStorage.getItem(VIEW_KEY); } catch {}
+  return hasWebGL && v !== '2d' ? '3d' : '2d';
+};
+const setView = v => { try { localStorage.setItem(VIEW_KEY, v); } catch {} };
+
 /**
- * Renders the wiring for `pins` into `container` (replacing its content).
+ * Renders the wiring for `pins` into `container` (replacing its content): a rotatable 3D workbench
+ * (three.js, loaded on first use) or the flat 2D diagram, with a switch between them.
  * opts.names: { [ch]: "ชื่อโหลด" } optional labels for loads.
- * opts.sensor: also draw the SHT31 module (I2C: SDA GPIO21, SCL GPIO22) above the board.
+ * opts.sensor: also draw the SHT31 module (I2C: SDA GPIO21, SCL GPIO22).
  */
 export function renderWiring(container, pins, opts = {}) {
-  const n = pins.length;
-  if (!n) {
+  live3d.get(container)?.dispose();
+  live3d.delete(container);
+  if (!pins.length) {
     container.replaceChildren(el('div', { class: 'sched-empty' }, 'ยังไม่ได้เลือกขารีเลย์ — เลือกขาในแท็บ “ตั้งค่าบอร์ด (USB)”'));
     return;
   }
+  const token = ++renderSeq;
+  container.dataset.wiringToken = token;
+  const stage = el('div', { class: 'wiring-stage' });
+  const btn = (v, text) => el('button', {
+    type: 'button', class: `btn small${getView() === v ? ' on' : ''}`, 'aria-pressed': String(getView() === v),
+    disabled: v === '3d' && !hasWebGL,
+    onclick: () => { if (getView() !== v) { setView(v); renderWiring(container, pins, opts); } },
+  }, text);
+  container.replaceChildren(
+    el('div', { class: 'wiring-bar' }, btn('3d', '3D หมุนได้'), btn('2d', 'ผัง 2D'),
+      hasWebGL ? null : el('span', { class: 'muted' }, 'เบราว์เซอร์นี้ไม่รองรับ 3D')),
+    stage);
+  if (getView() === '2d') return render2D(stage, pins, opts);
+
+  stage.append(el('div', { class: 'w3d-loading' }, 'กำลังโหลดภาพ 3D…'));
+  import('./wiring3d.js')
+    .then(m => {
+      if (container.dataset.wiringToken !== String(token)) return;     // re-rendered meanwhile
+      live3d.set(container, m.mount3D(stage, pins, opts));
+    })
+    .catch(err => {
+      console.error(err);
+      if (container.dataset.wiringToken !== String(token)) return;
+      render2D(stage, pins, opts);
+      stage.prepend(el('p', { class: 'small-note muted' }, 'โหลดภาพ 3D ไม่สำเร็จ (ตรวจอินเทอร์เน็ต) — แสดงผัง 2D แทน'));
+    });
+}
+
+function render2D(container, pins, opts = {}) {
+  const n = pins.length;
   const sensor = !!opts.sensor;
 
   // ---- relay wires: header pin -> module pin ----

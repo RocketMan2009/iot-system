@@ -248,7 +248,20 @@ label.check.small { font-size: .82rem; }
 :root { --wire-gnd: #1f2328; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --wire-gnd: #cbd5e1; } }
 :root[data-theme="dark"] { --wire-gnd: #cbd5e1; }
-.wiring-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.wiring-wrap { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.wiring-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.wiring-bar .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.wiring-stage { overflow-x: auto; }
+.w3d { position: relative; height: 560px; background: #ece6da; }
+.w3d canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.w3d canvas:active { cursor: grabbing; }
+.w3d-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(31, 35, 40, .82); color: #fff; font-size: .82rem; pointer-events: none; transition: opacity .4s; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.w3d-hint.fade { opacity: 0; }
+.w3d-views { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+.w3d-views .btn { background: rgba(255, 255, 255, .9); color: #1f2328; border-color: #d6cfbf; }
+.w3d-views .btn.on { background: #1f2328; color: #fff; border-color: #1f2328; }
+.w3d-loading { display: grid; place-items: center; height: 560px; color: var(--muted); background: #ece6da; }
+@media (max-width: 700px) { .w3d, .w3d-loading { height: 400px; } }
 .wiring { display: block; width: 100%; min-width: 760px; height: auto; font-family: "IBM Plex Sans Thai", sans-serif; }
 .wiring .pin.used { stroke: #ffffff; stroke-width: 1.4; }
 .wiring .silk { font: 9px "IBM Plex Mono", monospace; fill: #9aa3ad; }
