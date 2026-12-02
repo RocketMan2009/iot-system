@@ -268,10 +268,15 @@ label.check.small { font-size: .82rem; }
 .wiring .chip { font: 600 9px "IBM Plex Mono", monospace; fill: #374151; }
 .wiring .chip-sub { font: 10px "IBM Plex Mono", monospace; fill: #374151; }
 .wiring .usb { fill: #a3aab3; }
-.wiring .btn-hw { fill: #111; stroke: #6b7280; }
+.wiring .btn-hw { fill: #d9dde2; stroke: #8a929c; }
 .wiring .tiny { font: 600 9px "IBM Plex Mono", monospace; fill: #cbd5e1; }
-.wiring .pin { fill: #facc15; stroke: #a16207; stroke-width: 1.5; }
-.wiring .silk { font: 9px "IBM Plex Mono", monospace; fill: #e5e7eb; }
+.wiring .pin { fill: #c9a227; stroke: #8a6d12; stroke-width: 1.2; }
+.wiring .pin.used { stroke: #ffffff; stroke-width: 1.6; }
+.wiring .hole { fill: #0b0c0f; }
+.wiring .ic { fill: #2a2d33; stroke: #474c55; }
+.wiring .silk { font: 9px "IBM Plex Mono", monospace; fill: #9aa3ad; }
+.wiring .silk.used { fill: #ffffff; font-weight: 700; }
+.wiring .silk.title { font-size: 12px; font-weight: 600; fill: #eef0f2; letter-spacing: .4px; }
 .wiring .stub { stroke: var(--muted); stroke-width: 1.2; }
 .wiring .tag { opacity: .45; }
 .wiring .tag.used { opacity: 1; stroke: #0b0b0b; stroke-width: 1; }
