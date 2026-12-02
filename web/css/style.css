@@ -160,39 +160,29 @@ label.check.small { font-size: .82rem; }
 .picker-side h3 { margin: 0 0 8px; font-size: .95rem; }
 .pick-list { margin: 0 0 12px; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
 .pick-list b { display: inline-block; min-width: 44px; color: var(--accent); }
-.board .pcb { fill: #16181d; stroke: #2c3038; stroke-width: 2; }
-.board .module { fill: #23262c; stroke: #3b4048; }
-.board .shield { fill: #c3c9d0; stroke: #9aa3ad; }
-.board .antenna { fill: none; stroke: #c9a227; stroke-width: 3; }
-.board .usb { fill: #aeb5bd; stroke: #7b838c; }
-.board .usb-mouth { fill: #4b5563; }
-.board .btn-hw { fill: #d9dde2; stroke: #8a929c; }
-.board .btn-cap { fill: #3b4048; }
-.board .led { fill: #ef4444; }
-.board .ic { fill: #2a2d33; stroke: #474c55; }
 .board .silk { fill: #eef0f2; font: 600 11px "IBM Plex Mono", monospace; }
-.board .silk.tiny-silk { font-size: 8px; font-weight: 500; fill: #aab1b9; }
-.board .silk.title { font-size: 13px; letter-spacing: .5px; }
-.board .chip-label { fill: #1f2328; font: 700 18px "IBM Plex Mono", monospace; }
-.board .chip-sub { fill: #1f2328; font: 11px "IBM Plex Mono", monospace; }
 .board .tiny { fill: var(--muted); font: 600 10px "IBM Plex Mono", monospace; }
+.board-art .art-silk { fill: #f1f3f5; font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+.board-art .art-silk.title { letter-spacing: .5px; }
+.board-art .art-chip { fill: #9aa0a8; font-family: "IBM Plex Mono", monospace; }
+.board-art .art-can { fill: #4a5058; font-family: "IBM Plex Mono", monospace; }
 .board .pin .hit { fill: transparent; }
-.board .pin .pad { fill: #c9a227; stroke: #8a6d12; stroke-width: 1.5; }
-.board .pin .hole { fill: #0b0c0f; }
+.board .pin .pad { fill: transparent; stroke: #6b7280; stroke-width: 2; }
 .board .pin .lead { stroke: var(--accent); stroke-width: 2; opacity: 0; }
 .board .pin-label { font: 11px "IBM Plex Mono", monospace; fill: #8b929b; }
-.board .pin.safe .pad, .board .pin.caution .pad { fill: #4ade80; stroke: #15803d; stroke-width: 2; }
-.board .pin.caution .pad { fill: #fbbf24; stroke: #b45309; }
+.board .pin.safe .pad { fill: rgba(74, 222, 128, .22); stroke: #4ade80; stroke-width: 2.5; }
+.board .pin.caution .pad { fill: rgba(251, 191, 36, .22); stroke: #fbbf24; stroke-width: 2.5; }
 .board .pin.safe .pin-label, .board .pin.caution .pin-label { fill: #ffffff; font-weight: 700; }
-.board .pin.strap .pad { fill: #fb923c; stroke: #c2410c; }
-.board .pin.flash .pad { fill: #f87171; stroke: #b91c1c; }
-.board .pin.input .pad { fill: #a5b4fc; stroke: #4f46e5; }
-.board .pin.uart .pad { fill: #d8b4fe; stroke: #7e22ce; }
-.board .pin.power .pad { fill: #9ca3af; stroke: #4b5563; }
+.board .pin.strap .pad { stroke: #fb923c; }
+.board .pin.flash .pad { stroke: #f87171; }
+.board .pin.input .pad { stroke: #a5b4fc; }
+.board .pin.uart .pad { stroke: #d8b4fe; }
+.board .pin.power .pad { stroke: #6b7280; }
 .board .pin.clickable { cursor: pointer; outline: none; }
 .board .pin.clickable:hover .hit, .board .pin.clickable:focus-visible .hit { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
 .board .pin .badge { fill: transparent; }
 .board .pin.selected .pad { fill: var(--accent); stroke: #ffffff; }
+.board .pin.selected .post { filter: brightness(1.15); }
 .board .pin.selected .lead { opacity: 1; }
 .board .pin.selected .badge { fill: var(--accent); }
 .board .pin.selected .badge-text { fill: var(--accent-ink); font: 700 11px "IBM Plex Mono", monospace; }
@@ -260,23 +250,12 @@ label.check.small { font-size: .82rem; }
 :root[data-theme="dark"] { --wire-gnd: #cbd5e1; }
 .wiring-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .wiring { display: block; width: 100%; min-width: 760px; height: auto; font-family: "IBM Plex Sans Thai", sans-serif; }
-.wiring .pcb { fill: #1b1d22; }
-.wiring .antenna-bg { fill: #1b1d22; }
-.wiring .antenna { fill: none; stroke: #c9a227; stroke-width: 3; }
-.wiring .module { fill: #2b2f36; stroke: #4b5563; }
-.wiring .shield { fill: #c3c9d0; }
-.wiring .chip { font: 600 9px "IBM Plex Mono", monospace; fill: #374151; }
-.wiring .chip-sub { font: 10px "IBM Plex Mono", monospace; fill: #374151; }
-.wiring .usb { fill: #a3aab3; }
-.wiring .btn-hw { fill: #d9dde2; stroke: #8a929c; }
-.wiring .tiny { font: 600 9px "IBM Plex Mono", monospace; fill: #cbd5e1; }
-.wiring .pin { fill: #c9a227; stroke: #8a6d12; stroke-width: 1.2; }
-.wiring .pin.used { stroke: #ffffff; stroke-width: 1.6; }
-.wiring .hole { fill: #0b0c0f; }
-.wiring .ic { fill: #2a2d33; stroke: #474c55; }
+.wiring .pin.used { stroke: #ffffff; stroke-width: 1.4; }
 .wiring .silk { font: 9px "IBM Plex Mono", monospace; fill: #9aa3ad; }
 .wiring .silk.used { fill: #ffffff; font-weight: 700; }
-.wiring .silk.title { font-size: 12px; font-weight: 600; fill: #eef0f2; letter-spacing: .4px; }
+.wiring .board-art .art-silk { fill: #f1f3f5; font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+.wiring .board-art .art-chip { fill: #9aa0a8; font-family: "IBM Plex Mono", monospace; }
+.wiring .board-art .art-can { fill: #4a5058; font-family: "IBM Plex Mono", monospace; }
 .wiring .stub { stroke: var(--muted); stroke-width: 1.2; }
 .wiring .tag { opacity: .45; }
 .wiring .tag.used { opacity: 1; stroke: #0b0b0b; stroke-width: 1; }

@@ -2,6 +2,7 @@
 // Redrawn from the current relay pin list (CH1 = pins[0] ...), so it always matches the firmware's pin map.
 import { el } from './util.js';
 import { J2, J3, ALIAS } from './pin-picker.js';
+import { boardArt } from './board-art.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function s(tag, attrs = {}, ...children) {
@@ -127,24 +128,9 @@ export function renderWiring(container, pins, opts = {}) {
 
   // ---- ESP32-DevKitC (top view) ----
   const used = new Map([...relayWires, ...sensorWires].map(w => [`${w.row}${w.idx}`, w]));
-  const midY = BOARD_Y + BOARD_H / 2;
-  const zig = Array.from({ length: 5 }, (_, k) => `v${k % 2 ? -62 : 62}h9`).join('');
+  const art = boardArt({ x: PCB_X, y: BOARD_Y, w: PCB_R - PCB_X, h: BOARD_H, pinX, topY: TOP_Y, botY: BOT_Y });
   const board = s('g', { class: 'w-board' });
-  board.append(
-    s('rect', { class: 'usb', x: PCB_X - 34, y: midY - 18, width: 44, height: 36, rx: 4 }),
-    s('rect', { class: 'pcb', x: PCB_X, y: BOARD_Y, width: PCB_R - PCB_X, height: BOARD_H, rx: 10 }),
-    s('rect', { class: 'btn-hw', x: PCB_X + 12, y: midY - 32, width: 22, height: 20, rx: 3 }),
-    s('text', { class: 'silk', x: PCB_X + 40, y: midY - 18 }, 'EN'),
-    s('rect', { class: 'btn-hw', x: PCB_X + 12, y: midY + 12, width: 22, height: 20, rx: 3 }),
-    s('text', { class: 'silk', x: PCB_X + 40, y: midY + 26 }, 'Boot'),
-    s('rect', { class: 'ic', x: PCB_X + 84, y: midY - 20, width: 40, height: 40, rx: 3 }),
-    s('rect', { class: 'ic', x: PCB_X + 138, y: midY - 22, width: 28, height: 40, rx: 2 }),
-    s('text', { class: 'silk title', x: PCB_X + 200, y: midY + 4 }, 'ESP32-DevKitC'),
-    s('rect', { class: 'module', x: pinX(6) - 4, y: BOARD_Y + 36, width: ANT_R - pinX(6) + 4, height: BOARD_H - 72, rx: 4 }),
-    s('rect', { class: 'shield', x: pinX(6) + 2, y: BOARD_Y + 42, width: pinX(0) - pinX(6) + 8, height: BOARD_H - 84, rx: 3 }),
-    s('text', { class: 'chip', x: (pinX(6) + pinX(0)) / 2 + 6, y: midY - 2, 'text-anchor': 'middle' }, 'ESPRESSIF'),
-    s('text', { class: 'chip-sub', x: (pinX(6) + pinX(0)) / 2 + 6, y: midY + 13, 'text-anchor': 'middle' }, 'ESP32-WROOM-32'),
-    s('path', { class: 'antenna', d: `M${pinX(0) + 20} ${midY - 31}${zig}` }),
+  board.append(art.defs, art.art,
     s('text', { class: 'silk', x: PCB_X + 8, y: TOP_Y + 4 }, 'J2'),
     s('text', { class: 'silk', x: PCB_X + 8, y: BOT_Y + 4 }, 'J3'),
   );
@@ -153,8 +139,8 @@ export function renderWiring(container, pins, opts = {}) {
     const y = top ? TOP_Y : BOT_Y;
     const w = used.get(`${row}${i}`);
     board.append(
-      s('rect', { class: `pin${w ? ' used' : ''}`, x: x - 7, y: y - 7, width: 14, height: 14, rx: 3, style: w ? `fill:${w.color}` : null }),
-      s('circle', { class: 'hole', cx: x, cy: y, r: 2.6 }),
+      w ? s('rect', { class: 'pin used', x: x - 8, y: y - 8, width: 16, height: 16, rx: 3, style: `fill:${w.color}` }) : null,
+      s('rect', { class: 'post', x: x - 3.5, y: y - 3.5, width: 7, height: 7, rx: 1, fill: art.pinFill }),
       s('text', { class: `silk${w ? ' used' : ''}`, x, y: top ? y + 21 : y - 14, 'text-anchor': 'middle' }, silkText(p)),
       w ? s('title', {}, `${tagText(p)} · ${row} ขาที่ ${i + 1}`) : null,
     );

@@ -2,6 +2,7 @@
 // Drawn as the board lies on the table (USB left, antenna right). Header arrays list pin 1 first
 // (pin 1 = antenna end): J2 = top row, J3 = bottom row.
 import { el } from './util.js';
+import { boardArt } from './board-art.js';
 
 // Must match SAFE_PINS in firmware/src/main.cpp — the firmware re-validates anyway.
 export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
@@ -68,34 +69,10 @@ export function createPinPicker(container, opts = {}) {
   const colX = i => X0 + (18 - i) * PITCH;        // header index -> x (index 0 = antenna end = right)
 
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'board', role: 'group', 'aria-label': 'ESP32-DevKitC pinout' });
-  const zig = Array.from({ length: 5 }, (_, k) => `v${k % 2 ? -64 : 64}h10`).join('');
-  svg.append(
-    s('rect', { class: 'usb', x: 38, y: 182, width: 46, height: 36, rx: 4 }),
-    s('rect', { class: 'usb-mouth', x: 42, y: 192, width: 10, height: 16, rx: 2 }),
-    s('rect', { class: 'pcb', x: 70, y: 106, width: 642, height: 188, rx: 10 }),
-    // components on the left half
-    s('rect', { class: 'btn-hw', x: 88, y: 158, width: 26, height: 24, rx: 3 }),
-    s('circle', { class: 'btn-cap', cx: 101, cy: 170, r: 7 }),
-    s('text', { class: 'silk', x: 120, y: 174 }, 'EN'),
-    s('rect', { class: 'btn-hw', x: 88, y: 218, width: 26, height: 24, rx: 3 }),
-    s('circle', { class: 'btn-cap', cx: 101, cy: 230, r: 7 }),
-    s('text', { class: 'silk', x: 120, y: 234 }, 'Boot'),
-    s('rect', { class: 'led', x: 150, y: 160, width: 12, height: 6, rx: 1 }),
-    s('rect', { class: 'ic', x: 170, y: 180, width: 46, height: 46, rx: 3 }),
-    s('text', { class: 'silk tiny-silk', x: 193, y: 240, 'text-anchor': 'middle' }, 'USB-UART'),
-    s('rect', { class: 'ic', x: 240, y: 172, width: 32, height: 44, rx: 2 }),
-    s('rect', { class: 'ic', x: 290, y: 186, width: 18, height: 12, rx: 1 }),
-    s('rect', { class: 'ic', x: 316, y: 186, width: 18, height: 12, rx: 1 }),
-    s('text', { class: 'silk title', x: 300, y: 232, 'text-anchor': 'middle' }, 'ESP32-DevKitC'),
-    // WROOM module: metal can + PCB antenna hanging past the board edge
-    s('rect', { class: 'module', x: 482, y: 156, width: 270, height: 92, rx: 4 }),
-    s('rect', { class: 'shield', x: 490, y: 163, width: 184, height: 78, rx: 3 }),
-    s('text', { class: 'chip-label', x: 582, y: 200, 'text-anchor': 'middle' }, 'ESP32'),
-    s('text', { class: 'chip-sub', x: 582, y: 220, 'text-anchor': 'middle' }, 'WROOM-32D'),
-    s('path', { class: 'antenna', d: `M688 170${zig}` }),
+  const art = boardArt({ x: 70, y: 106, w: 642, h: 188, pinX: colX, topY: TOP_Y, botY: BOT_Y });
+  svg.append(art.defs, art.art,
     s('text', { class: 'silk', x: 86, y: TOP_Y + 4, 'text-anchor': 'end' }, 'J2'),
     s('text', { class: 'silk', x: 86, y: BOT_Y + 4, 'text-anchor': 'end' }, 'J3'),
-    s('text', { class: 'tiny', x: 61, y: 236, 'text-anchor': 'middle' }, 'USB'),
   );
 
   const pinEls = new Map();   // gpio -> { g, badge, badgeText }
@@ -116,8 +93,8 @@ export function createPinPicker(container, opts = {}) {
     g.append(
       s('title', {}, tip),
       s('rect', { class: 'hit', x: x - 15, y: top ? 10 : BOT_Y - 14, width: 30, height: top ? TOP_Y + 14 - 10 : H - 10 - (BOT_Y - 14), rx: 6 }),
-      s('rect', { class: 'pad', x: x - 8, y: y - 8, width: 16, height: 16, rx: 3 }),
-      s('circle', { class: 'hole', cx: x, cy: y, r: 3.5 }),
+      s('rect', { class: 'pad', x: x - 10, y: y - 10, width: 20, height: 20, rx: 4 }),
+      s('rect', { class: 'post', x: x - 4, y: y - 4, width: 8, height: 8, rx: 1, fill: art.pinFill }),
       s('text', { class: 'pin-label', x, y: top ? y + 24 : y - 16, 'text-anchor': 'middle' }, silk),
     );
     let badge = null, badgeText = null;
