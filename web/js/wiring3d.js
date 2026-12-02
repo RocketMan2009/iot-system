@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { J2, J3, ALIAS } from './pin-picker.js';
 import { wireColor } from './wiring.js';
 
@@ -69,6 +70,7 @@ const mat = {
   termBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }),
   modPcb: new THREE.MeshStandardMaterial({ color: 0x1b2232, roughness: 0.6 }),
   white: new THREE.MeshStandardMaterial({ color: 0xf5f3ee, roughness: 0.5 }),
+  copper: new THREE.MeshStandardMaterial({ color: 0xd08a4e, metalness: 1, roughness: 0.3 }),
 };
 
 function box(w, h, d, material, x, y, z) {
@@ -174,7 +176,7 @@ function buildEsp32(used) {
     J2: headerRow(g, J2.map((_, i) => pinXAt(i)), -ROW_Z),
     J3: headerRow(g, J3.map((_, i) => pinXAt(i)), ROW_Z),
   };
-  return { group: g, pinBase: (row, i) => tops[row][i] };
+  return { group: g, pinBase: (row, i) => tops[row][i], rect: { x0: X0, x1: MX1, z0: -D / 2, z1: D / 2 } };
 }
 
 // ---------- relay module (n channels) ----------
@@ -227,7 +229,7 @@ function buildRelay(n, ox) {
   names.forEach((_, j) => g.add(box(0.64, PIN_TOP - PCB_T, 0.64, mat.gold, HX, PCB_T + (PIN_TOP - PCB_T) / 2, hdrZ(j))));
   g.position.x = ox;
   const pin = name => V(ox + HX, PCB_T, hdrZ(names.indexOf(name)));
-  return { group: g, pin, screws, chZ, D, W };
+  return { group: g, pin, screws, chZ, D, W, rect: { x0: ox - W / 2, x1: ox + W / 2, z0: -D / 2, z1: D / 2 } };
 }
 
 // ---------- SHT31 breakout ----------
@@ -249,35 +251,116 @@ function buildSht31(ox, oz) {
   const xs = [0, 1, 2, 3].map(j => (j - 1.5) * PITCH);
   headerRow(g, xs, D / 2 - 2.2);
   g.position.set(ox, 0, oz);
-  return { group: g, pin: j => V(ox + xs[j], PCB_T, oz + D / 2 - 2.2) };
+  return { group: g, pin: j => V(ox + xs[j], PCB_T, oz + D / 2 - 2.2), rect: { x0: ox - W / 2, x1: ox + W / 2, z0: oz - D / 2, z1: oz + D / 2 } };
 }
 
 // ---------- jumper wire with Dupont housings ----------
-function jumper(scene, a, b, color, lift = 0) {
+// Seeded random so a given wiring always drapes the same way.
+function rng(seed) {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+const WIRE_R = 0.72;                                     // ~1.4 mm OD, like 26 AWG Dupont leads
+const housingGeo = new RoundedBoxGeometry(2.54, PLUG_H, 2.54, 2, 0.28);
+const housingMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.62 });
+const latchMat = new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.5 });
+const cableMat = color => new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(color), roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.35,
+});
+
+/** One female Dupont plug pushed onto a header pin whose base is `p`; `cable` is the lead's material. */
+function dupont(g, p, cable, face) {
+  const y0 = p.y + PLASTIC_T;
+  const h = new THREE.Mesh(housingGeo, housingMat);
+  h.position.set(p.x, y0 + PLUG_H / 2, p.z);
+  h.castShadow = h.receiveShadow = true;
+  g.add(h);
+  // locking latch window on one side, and the pin-entry square at the bottom
+  const latch = box(1.3, 3.2, 0.12, latchMat, p.x, y0 + 4.2, p.z + face * 1.3);
+  g.add(latch);
+  // insulation boot where the lead leaves the housing (tapers into the wire)
+  const boot = new THREE.Mesh(new THREE.CylinderGeometry(WIRE_R, 1.05, 2.2, 14), cable);
+  boot.position.set(p.x, y0 + PLUG_H + 1.0, p.z);
+  boot.castShadow = true;
+  g.add(boot);
+  return V(p.x, y0 + PLUG_H + 2.0, p.z);
+}
+
+const inside = (r, x, z, m = 1.5) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+
+/**
+ * Jumper lead from header pin `a` (on board rect `ra`) to header pin `b` (on board rect `rb`).
+ * It rises out of the plug, arcs over the other plugs on the board, falls off the board edge, lies
+ * slack on the bench, then climbs up and bends down into the far plug — the way a 20 cm lead hangs.
+ */
+function jumper(scene, a, b, color, { k = 0, ra, rb } = {}) {
   const g = new THREE.Group();
-  const housing = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.5 });
-  const cable = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.45 });
-  for (const p of [a, b]) {
-    g.add(box(2.5, PLUG_H, 2.5, housing, p.x, p.y + PLASTIC_T + PLUG_H / 2, p.z));
-    g.add(box(1.4, 1.2, 1.4, cable, p.x, p.y + PLASTIC_T + PLUG_H + 0.4, p.z));
+  const cable = cableMat(color);
+  const rand = rng(k * 7919 + Math.round(a.x * 13 + b.z * 31));
+  const A = dupont(g, a, cable, a.z < 0 ? -1 : 1);
+  const B = dupont(g, b, cable, -1);
+
+  const len = Math.hypot(B.x - A.x, B.z - A.z);
+  const dir = V((B.x - A.x) / len, 0, (B.z - A.z) / len);
+  const side = V(-dir.z, 0, dir.x);
+  const at = t => V(A.x + (B.x - A.x) * t, 0, A.z + (B.z - A.z) * t);
+  // where the straight route leaves the first board and reaches the second
+  let tExit = 0, tEnter = 1;
+  for (let i = 0; i <= 400; i++) { const p = at(i / 400); if (inside(ra, p.x, p.z)) tExit = i / 400; }
+  for (let i = 400; i >= 0; i--) { const p = at(i / 400); if (inside(rb, p.x, p.z)) tEnter = i / 400; }
+  const gap = (tEnter - tExit) * len;
+
+  const over = PLUG_TOP + 4.5 + (k % 5) * 1.25 + rand() * 0.8;     // clear the other plugs
+  const bow = (rand() - 0.5) * 16, bow2 = bow + (rand() - 0.5) * 8; // slack wanders sideways
+  const rest = WIRE_R + (k % 3) * WIRE_R * 1.7;                     // leads piled on the bench
+  const pt = (t, y, s = 0) => at(t).add(side.clone().multiplyScalar(s)).setY(y);
+
+  const pts = [A, V(A.x, A.y + 3, A.z), pt(Math.min(6 / len, tExit * 0.5), over, 0)];
+  if (gap > 0) {
+    pts.push(pt(tExit + 2 / len, over - 1.5, bow * 0.15));
+    if (gap > 16) {
+      pts.push(pt(tExit + (gap * 0.42) / len, rest, bow * 0.8));
+      pts.push(pt(tEnter - (gap * 0.3) / len, rest, bow2));
+    } else {
+      pts.push(pt((tExit + tEnter) / 2, Math.max(rest, over - 6 - gap * 0.6), bow));
+    }
+    pts.push(pt(tEnter - 1.5 / len, B.y + 4 + (k % 4) * 1.1, bow2 * 0.25));
+  } else {
+    pts.push(pt(0.5, over + 2, bow * 0.5));
   }
-  const A = V(a.x, a.y + PLASTIC_T + PLUG_H, a.z), B = V(b.x, b.y + PLASTIC_T + PLUG_H, b.z);
-  const d = Math.hypot(A.x - B.x, A.z - B.z);
-  const peak = Math.max(A.y, B.y) + 8 + d * 0.16 + lift;
-  const lerp = t => V(A.x + (B.x - A.x) * t, peak, A.z + (B.z - A.z) * t);
-  const curve = new THREE.CatmullRomCurve3([A, V(A.x, A.y + 5, A.z), lerp(0.3), lerp(0.7), V(B.x, B.y + 5, B.z), B], false, 'centripetal');
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 140, 0.6, 10, false), cable);
+  pts.push(pt(1 - Math.min(5 / len, (1 - tEnter) * 0.6 + 2 / len), B.y + 5 + (k % 4) * 1.1, 0));
+  pts.push(V(B.x, B.y + 3, B.z), B);
+
+  // dense resample, then keep the lead on (not through) the bench
+  const rough = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  const dense = rough.getSpacedPoints(220).map(p => (p.y < WIRE_R ? p.setY(WIRE_R) : p));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dense), 260, WIRE_R, 12, false), cable);
   tube.castShadow = true;
+  tube.receiveShadow = true;
   g.add(tube);
   scene.add(g);
 }
 
-/** Low mains cable lying on the bench. */
-function mainsCable(scene, a, b, color) {
-  const mid = V((a.x + b.x) / 2, Math.max(a.y, b.y) + 3, (a.z + b.z) / 2);
-  const curve = new THREE.CatmullRomCurve3([a, V(a.x + 4, a.y, a.z), mid, V(b.x - 3, b.y + 1, b.z), b], false, 'centripetal');
-  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.9, 10, false), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
-  m.castShadow = true;
+/** Mains lead lying on the bench; `tipped` = stripped copper end clamped in a screw terminal at `a`. */
+function mainsCable(scene, a, b, color, tipped = false, wander = 0) {
+  const R = 1.15;
+  const ins = new THREE.MeshPhysicalMaterial({ color, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.4 });
+  let s = a;
+  const pts = [];
+  if (tipped) {
+    const tip = cyl(0.55, 1.8, mat.copper, a.x + 0.6, a.y, a.z, 10);
+    tip.rotation.z = Math.PI / 2;
+    scene.add(tip);
+    s = V(a.x + 1.5, a.y, a.z);
+    pts.push(s, V(s.x + 3, s.y - 0.2, s.z), V(s.x + 7.5, R + 0.4, s.z + (b.z - s.z) * 0.12));
+  } else {
+    pts.push(s, V(s.x + 2.5, R, s.z));
+  }
+  pts.push(V((s.x + b.x) / 2, R, (s.z + b.z) / 2 + wander), V(b.x - 2.5, R, b.z), b);
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const dense = curve.getSpacedPoints(80).map(p => (p.y < R ? p.setY(R) : p));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dense), 90, R, 12, false), ins);
+  m.castShadow = m.receiveShadow = true;
   scene.add(m);
 }
 
@@ -356,8 +439,8 @@ export function mount3D(container, pins, opts = {}) {
   let sht = null;
   if (sensor) { sht = buildSht31(10, -48); scene.add(sht.group); }
 
-  relayWires.forEach((w, k) => jumper(scene, esp.pinBase(w.row, w.idx), relay.pin(w.target), w.color, (k % 4) * 2.2));
-  sensorWires.forEach((w, k) => jumper(scene, esp.pinBase(w.row, w.idx), sht.pin(w.j), w.color, k * 1.6));
+  relayWires.forEach((w, k) => jumper(scene, esp.pinBase(w.row, w.idx), relay.pin(w.target), w.color, { k, ra: esp.rect, rb: relay.rect }));
+  sensorWires.forEach((w, k) => jumper(scene, esp.pinBase(w.row, w.idx), sht.pin(w.j), w.color, { k: k + 20, ra: esp.rect, rb: sht.rect }));
 
   // mains: COM -> L rail, NO -> load -> N rail
   const LX = RELAY_X + relay.W / 2 + 44, NX = LX + 9;
@@ -379,9 +462,9 @@ export function mount3D(container, pins, opts = {}) {
     bulb.position.set(lampX, 4.6, z - 4);
     bulb.castShadow = true;
     scene.add(bulb);
-    mainsCable(scene, com, V(LX, 1.4, z + 1.5), 0xdc2626);
-    mainsCable(scene, no, V(lampX - 2.6, 1.2, z - 4), 0xb45309);
-    mainsCable(scene, V(lampX + 2.6, 1.2, z - 4), V(NX, 1.4, z - 4), 0x2563eb);
+    mainsCable(scene, com, V(LX, 1.4, z + 1.5), 0xdc2626, true, 2.5);
+    mainsCable(scene, no, V(lampX - 2.6, 1.2, z - 4), 0xb45309, true, -1.5);
+    mainsCable(scene, V(lampX + 2.6, 1.2, z - 4), V(NX, 1.4, z - 4), 0x2563eb, false, 1);
     const name = opts.names?.[k + 1] || `โหลด CH${k + 1}`;
     const s = textSprite(name, { size: 2.4 });
     s.position.set(lampX, 11, z - 4);
